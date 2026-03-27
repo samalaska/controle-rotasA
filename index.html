@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel Logístico</title>
+
+<style>
+
+/* ================= BASE ================= */
+
+body{
+margin:0;
+font-family:system-ui,-apple-system,Segoe UI;
+background:#f1f5f9;
+color:#0f172a;
+}
+
+/* MENU BUTTON */
+
+.menuBtn{
+position:fixed;
+top:12px;
+left:12px;
+z-index:1000;
+background:#16a34a;
+color:white;
+border:none;
+width:48px;
+height:48px;
+border-radius:12px;
+font-size:20px;
+}
+
+/* SIDEBAR */
+
+.sidebar{
+position:fixed;
+top:0;
+left:0;
+height:100%;
+width:220px;
+background:white;
+border-right:1px solid #e2e8f0;
+padding-top:70px;
+transition:.3s;
+}
+
+.sidebar.closed{
+width:60px;
+}
+
+.tab{
+padding:16px;
+font-weight:600;
+cursor:pointer;
+}
+
+.tab:hover{
+background:#e2e8f0;
+}
+
+/* MAIN */
+
+main{
+margin-left:220px;
+padding:70px 16px;
+transition:.3s;
+}
+
+main.full{
+margin-left:60px;
+}
+
+/* DASHBOARD */
+
+.cards{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+gap:12px;
+}
+
+.cardDash{
+background:white;
+padding:18px;
+border-radius:16px;
+text-align:center;
+cursor:grab;
+box-shadow:
+0 4px 10px rgba(0,0,0,0.06),
+0 10px 25px rgba(0,0,0,0.08);
+transition:.2s;
+}
+
+.cardDash:active{
+transform:scale(1.05);
+cursor:grabbing;
+}
+
+.cardDash h3{
+margin:0;
+font-size:14px;
+color:#475569;
+}
+
+.cardDash p{
+font-size:26px;
+font-weight:bold;
+margin:6px 0 0;
+}
+
+/* CARDS */
+
+.card{
+background:white;
+padding:15px;
+border-radius:14px;
+margin-bottom:14px;
+box-shadow:0 4px 12px rgba(0,0,0,0.08);
+}
+
+/* MOBILE */
+
+@media(max-width:700px){
+.sidebar{width:60px;}
+main{margin-left:60px;}
+}
+
+</style>
+</head>
+
+<body>
+
+<button class="menuBtn" onclick="toggleMenu()">☰</button>
+
+<div class="sidebar" id="sidebar">
+<div class="tab" onclick="mostrarAba('dashboard')">📊 Dashboard</div>
+<div class="tab" onclick="mostrarAba('rotas')">📦 Rotas</div>
+<div class="tab" onclick="mostrarAba('prazos')">⏱ Prazos</div>
+<div class="tab" onclick="mostrarAba('motoristas')">🚚 Motoristas</div>
+</div>
+
+<main id="main">
+
+<!-- DASHBOARD -->
+<section id="aba-dashboard">
+
+<h2>Resumo Geral</h2>
+
+<div class="cards" id="dashboardCards">
+
+<div class="cardDash" draggable="true" data-id="1">
+<h3>📦 Em Rota</h3>
+<p id="dashEmRota">0</p>
+</div>
+
+<div class="cardDash" draggable="true" data-id="2">
+<h3>🟡 Vencendo</h3>
+<p id="dashVencendo">0</p>
+</div>
+
+<div class="cardDash" draggable="true" data-id="3">
+<h3>🔴 Atrasadas</h3>
+<p id="dashAtrasadas">0</p>
+</div>
+
+<div class="cardDash" draggable="true" data-id="4">
+<h3>✅ Recebidas Hoje</h3>
+<p id="dashHoje">0</p>
+</div>
+
+</div>
+
+</section>
+
+<!-- ROTAS -->
+<section id="aba-rotas" style="display:none">
+<h2>Rotas</h2>
+
+<div class="card">
+<input id="rotaInput" placeholder="Nome da rota">
+<button onclick="criarRota()">Adicionar</button>
+</div>
+
+<div id="rotas"></div>
+
+</section>
+
+<!-- PRAZOS -->
+<section id="aba-prazos" style="display:none">
+<h2>Prazos</h2>
+<div id="painelPrazos"></div>
+</section>
+
+<!-- MOTORISTAS -->
+<section id="aba-motoristas" style="display:none">
+<h2>Motoristas</h2>
+<div class="card">Relatório aparecerá aqui</div>
+</section>
+
+</main>
+
+<script>
+
+/* MENU */
+
+function toggleMenu(){
+sidebar.classList.toggle("closed");
+main.classList.toggle("full");
+}
+
+/* ABAS */
+
+function mostrarAba(nome){
+document.querySelectorAll("section").forEach(s=>s.style.display="none");
+document.getElementById("aba-"+nome).style.display="block";
+}
+
+/* ROTAS */
+
+let rotas = JSON.parse(localStorage.getItem("rotas")) || [];
+
+function salvar(){
+localStorage.setItem("rotas",JSON.stringify(rotas));
+}
+
+function criarRota(){
+
+const nome = rotaInput.value.trim();
+
+if(!nome) return;
+
+if(rotas.some(r=>r.nome.toLowerCase()===nome.toLowerCase())){
+alert("rota já adicionada anteriormente");
+return;
+}
+
+rotas.unshift({nome});
+rotaInput.value="";
+
+salvar();
+render();
+}
+
+function render(){
+
+rotasDiv.innerHTML="";
+
+rotas.forEach(r=>{
+rotasDiv.innerHTML+=`
+<div class="card">${r.nome}</div>
+`;
+});
+
+}
+
+/* DASHBOARD DRAG */
+
+const container=document.getElementById("dashboardCards");
+let dragged=null;
+
+function carregarOrdem(){
+const ordem=JSON.parse(localStorage.getItem("ordemDashboard"));
+if(!ordem) return;
+
+ordem.forEach(id=>{
+const el=container.querySelector(`[data-id="${id}"]`);
+if(el) container.appendChild(el);
+});
+}
+
+function salvarOrdem(){
+const ordem=[...container.children].map(e=>e.dataset.id);
+localStorage.setItem("ordemDashboard",JSON.stringify(ordem));
+}
+
+container.addEventListener("dragstart",e=>{
+dragged=e.target;
+});
+
+container.addEventListener("dragover",e=>{
+e.preventDefault();
+const after=getAfter(e.clientY);
+
+if(after==null) container.appendChild(dragged);
+else container.insertBefore(dragged,after);
+});
+
+container.addEventListener("drop",salvarOrdem);
+
+function getAfter(y){
+const els=[...container.querySelectorAll(".cardDash:not(.dragging)")];
+
+return els.reduce((closest,child)=>{
+const box=child.getBoundingClientRect();
+const offset=y-box.top-box.height/2;
+
+if(offset<0 && offset>closest.offset){
+return {offset,element:child};
+}else{
+return closest;
+}
+},{offset:Number.NEGATIVE_INFINITY}).element;
+}
+
+carregarOrdem();
+
+render();
+
+</script>
+
+</body>
+</html>
